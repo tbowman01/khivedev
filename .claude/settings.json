@@ -1,11 +1,4 @@
 {
-  "env": {
-    "RUV_SWARM_AUTO_COMMIT": "false",
-    "RUV_SWARM_AUTO_PUSH": "false",
-    "RUV_SWARM_HOOKS_ENABLED": "true",
-    "RUV_SWARM_TELEMETRY_ENABLED": "true",
-    "RUV_SWARM_REMOTE_EXECUTION": "true"
-  },
   "permissions": {
     "allow": [
       "Bash(git status)",
