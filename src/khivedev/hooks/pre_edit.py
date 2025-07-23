@@ -47,13 +47,13 @@ def main():
         # Always output JSON for Claude Code
         print(json.dumps(result))
 
-        # Exit with 0 for proceed, 1 for block
-        sys.exit(0 if result.get("proceed", True) else 1)
+        # Exit with 0 for continue, 1 for block
+        sys.exit(0 if result.get("continue", True) else 1)
 
     except Exception as e:
         print(f"Error in pre-edit hook: {e}", file=sys.stderr)
-        # Default to proceed on error
-        print(json.dumps({"proceed": True, "error": str(e)}))
+        # Default to continue on error
+        print(json.dumps({"continue": True, "error": str(e)}))
         sys.exit(0)
 
 
