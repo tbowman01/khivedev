@@ -18,6 +18,10 @@ native persistence.
 - **Database Backing**: Full persistence with PostgreSQL, Qdrant, and Neo4j
   support
 
+<img width="1067" height="1359" alt="image" src="https://github.com/user-attachments/assets/76a904aa-5d45-4ee6-a9ac-7df616218e10" />
+
+
+
 ## 🏗️ Architecture
 
 ```
