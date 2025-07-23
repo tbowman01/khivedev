@@ -42,7 +42,7 @@ def main():
 
     except Exception as e:
         print(f"Error in prompt-submitted hook: {e}", file=sys.stderr)
-        print(json.dumps({"error": str(e)}))
+        print(json.dumps({"continue": True, "error": str(e)}))
         sys.exit(0)
 
 

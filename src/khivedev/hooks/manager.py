@@ -136,7 +136,7 @@ class ClaudeHookManager:
             await self._update_hook_metrics("pre_edit", tool_name)
 
         return {
-            "proceed": True,
+            "continue": True,
             "recommendations": recommendations,
             "khivedev_event_id": str(event.timestamp),
         }
@@ -179,6 +179,7 @@ class ClaudeHookManager:
             await self._update_hook_metrics("post_edit", "file_modified")
 
         return {
+            "continue": True,
             "analysis_triggered": analysis_triggered,
             "files_modified": len(file_paths),
         }
@@ -208,8 +209,15 @@ class ClaudeHookManager:
         if self.orchestrator:
             await self._update_hook_metrics("pre_command", "bash")
 
+        # Block very dangerous commands
+        should_continue = not (
+            is_dangerous
+            and any(p in command.lower() for p in ["rm -rf /", "sudo rm -rf"])
+        )
+
         return {
-            "proceed": True,
+            "continue": should_continue,
+            "stopReason": "Blocked dangerous command" if not should_continue else None,
             "is_dangerous": is_dangerous,
             "is_khivedev_command": is_khivedev_cmd,
             "warnings": ["⚠️ Dangerous command detected"] if is_dangerous else [],
@@ -245,7 +253,7 @@ class ClaudeHookManager:
         if self.orchestrator:
             await self._update_hook_metrics("post_command", "bash_complete")
 
-        return {"output_lines": len(lines), "has_errors": has_errors}
+        return {"continue": True, "output_lines": len(lines), "has_errors": has_errors}
 
     async def handle_agent_spawn(
         self,
@@ -286,6 +294,7 @@ class ClaudeHookManager:
             )
 
         return {
+            "continue": True,
             "current_agent_count": agent_count if is_pre else None,
             "recommendations": recommendations,
         }
@@ -324,6 +333,7 @@ class ClaudeHookManager:
             await self._update_hook_metrics("prompt_submitted", "user_input")
 
         return {
+            "continue": True,
             "prompt_length": len(prompt),
             "prompt_content": prompt_preview,
             "contains_khivedev": contains_khivedev,
@@ -347,7 +357,7 @@ class ClaudeHookManager:
         if self.orchestrator:
             await self._update_hook_metrics("notification", "system")
 
-        return {"message_length": len(message)}
+        return {"continue": True, "message_length": len(message)}
 
     async def _get_active_agents(self) -> List[Dict[str, Any]]:
         """Get list of active agents from orchestrator."""
