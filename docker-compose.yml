@@ -1,0 +1,151 @@
+services:
+  # KhiveDev Dashboard - Streamlit web interface
+  khivedev-dashboard:
+    build:
+      context: ../..
+      dockerfile: khivedev/Dockerfile
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - /tmp:/tmp # Mount tmp directory for hook events
+      - .:/app # Mount source code for development
+    environment:
+      - KHIVEDEV_LOG_PATH=/tmp/khivedev_hook_events.log
+      - STREAMLIT_SERVER_HEADLESS=true
+      - STREAMLIT_SERVER_ENABLE_CORS=false
+      - STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION=false
+    command: streamlit run src/khivedev/frontend/streamlit_dashboard.py --server.port=8501 --server.address=0.0.0.0
+    networks:
+      - khivedev-network
+    restart: unless-stopped
+
+  # Using Supabase locally - no PostgreSQL service needed
+  # Supabase provides PostgreSQL with pgvector at localhost:54322
+
+  # Redis for caching and session management
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - khivedev-network
+    restart: unless-stopped
+
+  # Neo4j for knowledge graph (optional)
+  neo4j:
+    image: neo4j:5-community
+    ports:
+      - "7474:7474" # HTTP
+      - "7687:7687" # Bolt
+    environment:
+      - NEO4J_AUTH=neo4j/khivedev123
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_apoc_export_file_enabled=true
+      - NEO4J_apoc_import_file_enabled=true
+      - NEO4J_apoc_import_file_use__neo4j__config=true
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+      - neo4j_import:/var/lib/neo4j/import
+      - neo4j_plugins:/plugins
+    networks:
+      - khivedev-network
+    restart: unless-stopped
+
+  # Qdrant for vector storage
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    networks:
+      - khivedev-network
+    restart: unless-stopped
+
+  # KhiveDev Recursive Orchestrator (for testing)
+  khivedev-orchestrator:
+    build: .
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - /tmp:/tmp
+      - .:/app
+    environment:
+      - KHIVEDEV_LOG_PATH=/tmp/khivedev_hook_events.log
+      - POSTGRES_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      - REDIS_URL=redis://redis:6379
+      - NEO4J_URL=bolt://neo4j:khivedev123@neo4j:7687
+      - QDRANT_URL=http://qdrant:6333
+    command: python src/khivedev/recursive/recursive_orchestrator.py
+    depends_on:
+      - redis
+      - neo4j
+      - qdrant
+    networks:
+      - khivedev-network
+    restart: "no" # Don't auto-restart orchestrator
+    profiles:
+      - orchestrator # Only start when explicitly requested
+
+  # Hook Event Generator (for testing)
+  hook-event-generator:
+    build: .
+    volumes:
+      - /tmp:/tmp
+      - .:/app
+    environment:
+      - KHIVEDEV_LOG_PATH=/tmp/khivedev_hook_events.log
+    command: >
+      python -c "
+      import json; import time; from datetime import datetime; import random;
+      events = ['pre_edit', 'post_edit', 'pre_command', 'post_command', 'pre_agent_spawn', 'post_agent_spawn', 'prompt_submitted', 'notification'];
+      tools = ['Edit', 'bash', 'Task', 'user_input', 'notification'];
+
+      while True:
+        event = {'timestamp': datetime.now().isoformat(), 'event_type': random.choice(events), 'tool_name': random.choice(tools), 'file_paths': ['/tmp/test_file.py'] if random.random() > 0.5 else [], 'command': 'echo test command' if random.random() > 0.7 else None, 'metadata': {'test': True, 'generated': True}};
+
+        with open('/tmp/khivedev_hook_events.log', 'a') as f:
+          f.write(json.dumps(event) + '\n');
+
+        time.sleep(random.uniform(2, 8))
+      "
+    networks:
+      - khivedev-network
+    restart: unless-stopped
+    profiles:
+      - testing # Only start when testing
+
+volumes:
+  redis_data:
+    driver: local
+  neo4j_data:
+    driver: local
+  neo4j_logs:
+    driver: local
+  neo4j_import:
+    driver: local
+  neo4j_plugins:
+    driver: local
+  qdrant_data:
+    driver: local
+
+networks:
+  khivedev-network:
+    driver: bridge
+
+# Health checks and monitoring
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s

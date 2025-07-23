@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "khivedev"
+version = "0.1.0"
+description = "Agent orchestration system built on lionagi"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "HaiyangLi (Ocean)", email = "quantocean.li@gmail.com"},
+]
+license = {text = "Apache-2.0"}
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+
+dependencies = [
+    "lionagi>=0.14.0",
+    "click>=8.0",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+]
+
+frontend = [
+    "streamlit>=1.32.0",
+    "watchdog>=3.0.0",
+    "plotly>=5.0.0",
+]
+
+postgres = [
+    "pydapter[postgres]"
+]
+
+vector = [
+    "pydapter[pgvector, qdrant]"
+]
+
+graph = [
+    "pydapter[neo4j]",
+]
+
+redis = [
+    "redis>=6.2.0",
+]
+
+all = [
+    "khivedev[postgres, vector, graph, redis, frontend]",
+]
+
+[project.scripts]
+khivedev = "khivedev.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/khivedev"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "pytest-cov>=6.0.0",
+    "pytest-asyncio>=1.0.0",
+    "pytest>=8.4.1",
+    "pydapter[lint]",
+]
+
+[tool.black]
+line-length = 88
+target-version = ['py310']
+
+[tool.isort]
+profile = "black"
+line_length = 88
